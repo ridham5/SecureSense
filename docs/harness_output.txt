@@ -1,0 +1,13 @@
+Scenario                                      Responses                      Pass  Notes
+Packet loss (ack lost, 3 retries)             201 then [200, 200, 200]       PASS  1 event, 0 duplicates
+Delayed delivery (20 min, from queue)         201                            PASS  stored as delayed, 'Delayed' alert
+Device restart (seq jumps +32)                201, 201, old msg 200          PASS  accepted, 0 false gap alerts
+Sensor fault message                          201                            PASS  stored, 1 health alert
+Malformed input (4 kinds)                     [422, 422, 422, 422]           PASS  all rejected, nothing stored
+Backend outage (20 queued, drop mid-flush)    19 stored, 1 dup ack           PASS  25/25 events, 0 missing, 0 duplicates, 1 summary alert
+
+Measurements (backend processing on this machine, SQLite file database):
+  Alert latency, receive -> alert stored: median 0.79 ms, 95th pct 1.16 ms, max 4.69 ms (200 events)
+  Recovery time after backend outage: 21.7 ms to store 20 queued events
+  Missing records after outage: 0   Duplicate records: 0
+  Owner alert after outage: "Room 204 Safe: 20 tamper events reported late (device was offline)"

@@ -1,0 +1,55 @@
+=== Message bytes (Student C worked example, test key) ===
+body: 01 01 00 00 00 00 00 00 00 01 01 00 00 00 2a 6a e9 ee 0d 03 01 5a 00 00 11 00 05 00 00 02 71 00 00 00 00 00 11
+tag:  91 2b f2 b2 ba ad ff f8 71 67 3a ac 31 e4 02 97 b1 c3 01 23 13 3d 2e 6a 4f 6b f1 b7 74 75 00 34
+length: 69
+
+=== Message results ===
+Case                                         HTTP  Result          Ack   Alert
+1 Valid unauthorized opening (seq 42)         201  stored          True  physical
+2 Same message re-sent                        200  duplicate       True  -
+3 Modified payload, old tag                   401  bad_mac         False cyber
+4 Same seq, altered content, valid tag        409  conflict        False cyber
+4b Image manifest for seq 42 (88 bytes)       201  manifest stored True  -
+5 Old message replayed (last_seen 150)        409  stale           False -
+6 Unknown device (id 9)                       403  unknown_device  False -
+7 Malformed (68 bytes)                        422  malformed       False -
+8 Forced movement from queue, 20 min late     201  stored          True  physical
+9 Uncertain event                             201  stored          True  -
+
+=== Image upload checked against the signed manifest ===
+5 matching images   -> (201, {'result': 'images stored', 'count': 5})
+1 image swapped     -> 409 image_mismatch - images do not match signed manifest
+
+=== events table ===
+{'event_id': 1, 'seq': 42, 'event_type': 'UNAUTHORIZED_OPENING', 'confidence': 0.9, 'delayed': 0, 'device_time': 1793715725.0, 'received_at': 1793715726.0, 'log_index': 17, 'has_image': 1}
+{'event_id': 2, 'seq': 151, 'event_type': 'FORCED_MOVEMENT', 'confidence': 0.85, 'delayed': 1, 'device_time': 1793714735.0, 'received_at': 1793715935.0, 'log_index': 18, 'has_image': 0}
+{'event_id': 3, 'seq': 152, 'event_type': 'UNCERTAIN', 'confidence': 0.55, 'delayed': 0, 'device_time': 1793715945.0, 'received_at': 1793715945.0, 'log_index': 19, 'has_image': 0}
+
+=== alerts table ===
+{'alert_id': 1, 'category': 'physical', 'event_id': 1, 'anomaly_id': None, 'text': 'Room 204 Safe: Unauthorized opening (90%)', 'channel': 'ntfy (simulated)'}
+{'alert_id': 2, 'category': 'cyber', 'event_id': None, 'anomaly_id': 1, 'text': 'Room 204 Safe: tampered message rejected', 'channel': 'ntfy (simulated)'}
+{'alert_id': 3, 'category': 'cyber', 'event_id': None, 'anomaly_id': 2, 'text': 'Room 204 Safe: CRITICAL - conflicting message (possible key compromise)', 'channel': 'ntfy (simulated)'}
+{'alert_id': 4, 'category': 'cyber', 'event_id': None, 'anomaly_id': 3, 'text': 'Uploaded images did not match the signed manifest', 'channel': 'ntfy (simulated)'}
+{'alert_id': 5, 'category': 'physical', 'event_id': 2, 'anomaly_id': None, 'text': 'Delayed - happened at 14:05:35 UTC. Room 204 Safe: Forced movement (85%)', 'channel': 'ntfy (simulated)'}
+
+=== security_anomalies table ===
+{'kind': 'bad_mac', 'seq': 42, 'detail': 'HMAC tag does not match'}
+{'kind': 'conflict', 'seq': 42, 'detail': 'same seq, different content'}
+{'kind': 'image_mismatch', 'seq': 42, 'detail': 'images do not match signed manifest'}
+{'kind': 'stale', 'seq': 42, 'detail': 'seq 42 older than last_seen 150'}
+{'kind': 'unknown_device', 'seq': 1, 'detail': 'unknown device'}
+{'kind': 'malformed', 'seq': None, 'detail': 'length 68, expected 69 or 88'}
+
+=== Authorization: pending until the device acks ===
+Owner starts 'open' for 5 min  -> 201 {'auth_id': 1, 'status': 'pending'}
+Status before device ack       -> pending
+Device acks after 2 s          -> 200 active
+Status after 5 min             -> expired
+Owner starts 'open', device offline -> 201 {'auth_id': 2, 'status': 'pending'}
+Status after 11 s, no ack      -> failed
+Late ack at 20 s               -> 409 {'auth_id': 2, 'status': 'failed', 'error': 'not pending (late ack ignored)'}
+Viewer tries to authorize      -> 403 {'error': 'only the owner can authorize'}
+
+=== Image retention ===
+Purged at day 29: 0
+Purged at day 30: 1
