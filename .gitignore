@@ -4,4 +4,5 @@ __pycache__/
 venv/
 .env
 *.db
+sent_seq_*.bin
 .pytest_cache/

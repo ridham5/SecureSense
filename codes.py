@@ -25,9 +25,11 @@ EVENT_TYPES = {
     0x08: "UNCERTAIN",
 }
 
-ACTIONS = {
+ACTIONS = {                # matches Student B's classify_result_t action field
     0x00: "LOG",
     0x01: "ALERT",
+    0x02: "SOFT_NOTICE",
+    0x03: "HEALTH_ALERT",
 }
 
 # Flag bits (Student C's layout)

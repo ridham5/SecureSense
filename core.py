@@ -6,9 +6,11 @@ app.py wraps these functions in FastAPI endpoints.
 
 import hashlib
 import hmac
+import os
 import sqlite3
 import struct
 import time
+import urllib.request
 
 from codes import (ACTIONS, EVENT_TYPES, FLAG_FROM_QUEUE, FLAG_HAS_IMAGE, FLAG_QUEUE_OVERFLOW,
                    FLAG_TIME_SYNCED, HEALTH_EVENTS, MSG_TYPES, READABLE, TAMPER_EVENTS)
@@ -93,9 +95,28 @@ def add_user(db, user_id, name, device_id, role):
 
 # ---------- alerts ----------
 
+NTFY_SERVER = os.environ.get("NTFY_SERVER", "https://ntfy.sh")
+LAST_NOTIFY_MS = None   # time of the last ntfy request, for the latency measurement
+
+
 def default_notifier(text):
-    """Replace with an ntfy POST in deployment. Kept local so the demo runs offline."""
-    return "ntfy (simulated)"
+    """Send the alert to the owner's phone with ntfy if NTFY_TOPIC is set; otherwise simulate it."""
+    global LAST_NOTIFY_MS
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        return "ntfy (simulated)"
+    req = urllib.request.Request(f"{NTFY_SERVER}/{topic}", data=text.encode(), method="POST",
+                                 headers={"Title": "SecureSense alert", "Priority": "high", "Tags": "warning"})
+    start = time.perf_counter()
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            resp.read()
+        LAST_NOTIFY_MS = (time.perf_counter() - start) * 1000
+        print(f"[ntfy] sent in {LAST_NOTIFY_MS:.0f} ms: {text}")
+        return "ntfy"
+    except Exception as e:                 # alert is still stored; the owner sees it in the app
+        print(f"[ntfy] FAILED: {e}")
+        return "ntfy (failed)"
 
 
 def send_alert(db, device_id, category, text, now, event_id=None, anomaly_id=None,
