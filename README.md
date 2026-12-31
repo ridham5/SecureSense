@@ -20,6 +20,8 @@ Built by a team of four as our Computer Engineering capstone at Toronto Metropol
 - **Signed image manifests**: uploaded images are accepted only if their SHA-256 set hash matches
   the device-signed manifest
 - **Owner/viewer permissions** and **authorizations that stay pending until the device acks**
+- **Phone alerts with ntfy**: a real push when `NTFY_TOPIC` is set, simulated otherwise. If the push
+  fails, the event and alert are still stored
 - **Privacy by design**: no raw sensor data is stored, only event summaries; images are kept
   for 30 days, owner-only
 - **Resilience**: offline-queue flushes, lost acks and backend outages produce **0 missing and
@@ -36,6 +38,8 @@ Built by a team of four as our Computer Engineering capstone at Toronto Metropol
 | Malformed input (empty, short, long, bad version) | All rejected with 422 |
 | Backend outage, 20 queued events, connection drops mid-flush | 25/25 events, 0 missing, 0 duplicates, 1 summary alert |
 | Alert latency (receive → alert stored, 200 events) | ~0.9 ms median, ~1.5 ms p95 |
+
+The harness simulates ntfy, so these numbers leave out phone delivery.
 
 Full output: [`docs/harness_output.txt`](docs/harness_output.txt) and [`docs/demo_output.txt`](docs/demo_output.txt).
 
@@ -59,7 +63,7 @@ or alert.
 
 ## Tech stack
 
-Python · FastAPI · SQLite · pytest · Docker · GitHub Actions
+Python · FastAPI · SQLite · ntfy · pytest · Docker · GitHub Actions
 
 ## Project layout
 
@@ -71,6 +75,8 @@ Python · FastAPI · SQLite · pytest · Docker · GitHub Actions
 | `device_sim.py` | Test sender that builds and signs messages in the device's 69-byte layout |
 | `demo.py` | Runs every message case and prints the results |
 | `harness.py` | Integration harness: packet loss, delay, restart, sensor fault, malformed input, outage |
+| `send_event.py` | Sends one signed message to the running server, using a result from the event classifier |
+| `show_db.py` | Prints the stored events, alerts and duplicate-check rows |
 | `tests/` | pytest suite (runs on every push via GitHub Actions) |
 
 ## Run it
@@ -93,10 +99,37 @@ docker build -t securesense .
 docker run -p 8000:8000 -v securesense-data:/data securesense
 ```
 
+## Demo: signed message to phone alert
+
+1. On your phone, install the free ntfy app and subscribe to a topic name you make up, such as
+   `your-private-topic`. Pick something hard to guess and keep it out of this repo: anyone who
+   knows the name can read your alerts or send fake ones.
+2. Start the server in one terminal:
+
+   ```bash
+   pip install -r requirements.txt
+   export NTFY_TOPIC=your-private-topic   # leave this out to simulate the alert
+   uvicorn app:app
+   ```
+
+3. Send a message from a second terminal:
+
+   ```bash
+   python3 send_event.py        # stored, alert sent to the phone
+   python3 send_event.py        # same bytes again: duplicate, no second alert
+   python3 show_db.py           # what the backend stored
+   ```
+
+To start over, stop the server and delete `securesense.db` and `sent_seq_*.bin`.
+
+In our one recorded run (Nov 19, 2026), the ntfy request took 296 ms and the whole reply 361 ms.
+The sender was `send_event.py` on a laptop, not the ESP32.
+
 ## Status
 
-The backend runs end to end against simulated device messages. Next: connecting to the real
-ESP32 firmware, live ntfy push notifications with email fallback, and the owner web app.
+The backend runs end to end against simulated device messages, and a real ntfy alert has reached
+a phone. No real ESP32 has sent it a message yet. Next: connecting to the ESP32 firmware, email
+fallback for alerts, and the owner web app.
 
 Notes: the key in `device_sim.py` is a fixed **test key**; real keys come from device
 enrollment. Login is not built yet, so the `X-User-Id` header stands in for the signed-in user.

@@ -7,6 +7,12 @@ T0 = 1793715725  # fixed test time (2026-11-03 14:22:05 UTC)
 KEY = test_key(1)
 
 
+@pytest.fixture(autouse=True)
+def no_real_ntfy(monkeypatch):
+    """Tests never message a real phone, even if NTFY_TOPIC is set in this terminal."""
+    monkeypatch.delenv("NTFY_TOPIC", raising=False)
+
+
 @pytest.fixture
 def db():
     """Fresh in-memory database with one enrolled device, one owner and one viewer."""

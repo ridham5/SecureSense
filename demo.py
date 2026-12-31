@@ -4,10 +4,13 @@ plus the error cases and authorization pending-until-ack.
 Run:  python3 demo.py
 """
 
+import os
 import struct
 
 import core
 from device_sim import build_manifest, build_message, feature_summary, test_key, worked_example
+
+os.environ.pop("NTFY_TOPIC", None)   # always simulate here, so test runs never message a real phone
 
 T0 = 1793715725          # 2026-11-03 14:22:05 UTC (Student C's example time)
 KEY = test_key(1)
