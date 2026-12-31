@@ -15,6 +15,8 @@ import time
 import core
 from device_sim import build_message, feature_summary, test_key
 
+os.environ.pop("NTFY_TOPIC", None)   # always simulate here, so test runs never message a real phone
+
 KEY = test_key(1)
 T0 = 1793715725
 DB_PATH = os.path.join(tempfile.mkdtemp(), "harness.db")
