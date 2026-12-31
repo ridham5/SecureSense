@@ -7,7 +7,7 @@ openings, forced movement and tampering. This repository is the **backend**: it 
 binary messages from the device, rejects anything forged, replayed or malformed, stores events,
 and decides when to alert the owner.
 
-Built for the TMU Computer Engineering capstone (COE 70A/B, 2026–27) by a team of four.
+Built by a team of four as our Computer Engineering capstone at Toronto Metropolitan University (2026–27).
 **My role: backend, owner access, alerting and resilience testing.**
 
 ## Highlights
